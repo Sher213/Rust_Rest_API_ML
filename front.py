@@ -49,38 +49,47 @@ if uploaded_file:
     st.subheader("Select Feature Columns")
     feature_columns = st.multiselect("Pick columns to use as features", df.select_dtypes(include='number').columns.tolist())
 
-    # Let user select columns to use as features
+    # Let user select target column
     st.subheader("Select Target Column")
     target_column = st.selectbox("Pick a target column", [col for col in df.select_dtypes(include='number').columns.tolist() if col not in feature_columns])
 
-    # Button to send selected features for prediction
-    if st.button("Predict with Selected Features"):
-        if feature_columns and target_column:
-            # Convert selected columns to a list of lists (rows as feature arrays)
-            features_list = df[feature_columns].columns.tolist()
+    # Input row values for prediction
+    if feature_columns and target_column:
+        st.subheader("Enter Row Values for Prediction")
+        row_values = {}
+        cols = st.columns(min(len(feature_columns), 4))
+        for i, col in enumerate(feature_columns):
+            col_min = float(df[col].min())
+            col_max = float(df[col].max())
+            col_mean = float(df[col].mean())
+            row_values[col] = cols[i % len(cols)].number_input(
+                col,
+                value=col_mean,
+                format="%.4f",
+                key=f"row_input_{col}"
+            )
 
-            # Call the Axum /predict endpoint for each row
-            predictions = []
-            payload = {"features": features_list, "target": target_column, "file_name": st.session_state.file_name}
+        # Button to send selected features for prediction
+        if st.button("Predict with Selected Features"):
+            row = [row_values[col] for col in feature_columns]
+            payload = {
+                "features": feature_columns,
+                "target": target_column,
+                "file_name": st.session_state.file_name,
+                "row": row
+            }
 
             res = requests.post(f"{API_URL}/predict", json=payload)
             if res.status_code == 200:
-                predictions.append(res.json()["prediction"])
+                result = res.json()
+                st.subheader("Prediction")
+                st.success(f"Predicted value: **{result['prediction'][0]:.4f}**")
+
+                st.subheader("Model Metrics (on test set)")
+                st.write(f"MSE: {result['metrics'][0]:.4f}")
+                st.write(f"R2:  {result['metrics'][1]:.4f}")
+                st.write(f"MAE: {result['metrics'][2]:.4f}")
             else:
-                st.error(f"Prediction failed for row {features_list}: {res.text}")
-
-            st.subheader("Predictions")
-            for i, pred in enumerate(predictions):
-                st.write(f"Row {i}: {pred}")
-
-            plt.figure(figsize=(10, 6))
-            sns.histplot(predictions, kde=True)
-            plt.title("Prediction Distribution")
-            st.pyplot(plt)
-
-            st.subheader("Metrics")
-            st.write(f"MSE: {res.json()['metrics'][0]}")
-            st.write(f"R2: {res.json()['metrics'][1]}")
-            st.write(f"MAE: {res.json()['metrics'][2]}")
-        else:
-            st.warning("Please select at least one feature column")
+                st.error(f"Prediction failed: {res.text}")
+    else:
+        st.info("Select at least one feature column and a target column to enter prediction values.")

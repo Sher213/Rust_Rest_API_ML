@@ -20,7 +20,7 @@ async def predict(request: Request):
     file_name = data['file_name']
     features = data['features']
     target = data['target']
-
+    row = data.get('row')  # list of floats for the input row
 
     df = pd.read_csv(f"uploads/{file_name}")
 
@@ -35,18 +35,23 @@ async def predict(request: Request):
 
     model = LinearRegression()
     model.fit(X_train, y_train)
-    
-    predictions = model.predict(X_test)
 
-    mse = mean_squared_error(y_test, predictions)
-    r2 = r2_score(y_test, predictions)
-    mae = mean_absolute_error(y_test, predictions)
+    # Compute metrics on the test set
+    test_predictions = model.predict(X_test)
+    mse = mean_squared_error(y_test, test_predictions)
+    r2 = r2_score(y_test, test_predictions)
+    mae = mean_absolute_error(y_test, test_predictions)
 
-    print(f"Predictions: {predictions}")
+    # Predict on the provided input row
+    row_array = np.array(row).reshape(1, -1)
+    row_scaled = scaler.transform(row_array)
+    row_prediction = model.predict(row_scaled)
+
+    print(f"Row prediction: {row_prediction[0]}")
     print(f"MSE: {mse}, R2: {r2}, MAE: {mae}")
 
     return {
-        "prediction": predictions.tolist(),
+        "prediction": row_prediction.tolist(),
         "mse": mse,
         "r2": r2,
         "mae": mae

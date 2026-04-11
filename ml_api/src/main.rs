@@ -15,6 +15,7 @@ struct PredictRequest {
     features: Vec<String>,
     target: String,
     file_name: Option<String>,
+    row: Option<Vec<f64>>,
 }
 
 #[derive(Deserialize)]
